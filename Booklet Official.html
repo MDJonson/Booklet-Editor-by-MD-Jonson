@@ -58,7 +58,7 @@ button{cursor:pointer;width:auto}button.p{background:var(--ac);color:#fff;border
 <div><label>Page margin</label><input id="M" type="number" value="5" step="0.5" min="0"></div></div>
 <div class="row"><div><label>Scale mode</label><select id="fit"><option value="contain">Fit page</option><option value="cover">Fill page</option></select></div><div><label>Cut line</label><select id="cl"><option value="1">Show</option><option value="0">Hide</option></select></div></div>
 <h2>4 · Page numbers</h2><div class="row"><div><label>Position</label><select id="pp"><option value="off">Off</option><option value="bc">Bottom center</option><option value="bo">Bottom outer corner</option><option value="bi">Bottom inner corner</option><option value="tc">Top center</option><option value="to">Top outer corner</option><option value="ti">Top inner corner</option></select></div><div><label>Font size (pt)</label><input id="pfs" type="number" value="10" min="6"></div></div><div class="row"><div><label>Distance from top/bottom edge (mm)</label><input id="pv" type="number" value="3" step="0.5" min="0"></div><div><label>Distance from side edge (mm, corners)</label><input id="ph" type="number" placeholder="= margin" step="0.5" min="0"></div></div><div class="row"><div><label>Shift left (−) / right (+) (mm)</label><input id="px" type="number" value="0" step="0.5"></div><div></div></div>
-<div class="row"><div><label>Leave first N pages unnumbered</label><input id="ps0" type="number" value="0" min="0"></div><div><label>First numbered page shows</label><input id="pst" type="number" value="1"></div></div><label>Blank pages</label><select id="phb"><option value="0">Number them</option><option value="1">Skip numbering (still counted)</option></select>
+<div class="row"><div><label>Leave first N pages unnumbered</label><input id="ps0" type="number" value="0" min="0"></div><div><label>First numbered page shows</label><input id="pst" type="number" value="1"></div></div><label>Blank pages</label><select id="phb"><option value="0">Number them</option><option value="1">Skip numbering (still counted)</option></select><div style="height:8px"></div><label>Pages marked # in the list (no number)</label><select id="pnc"><option value="1">Still counted in the numbering</option><option value="0">Not counted (numbers continue without a gap)</option></select>
 <h2>5 · Print / Save</h2><div class="btns"><button class="p" onclick="pr('pf')">Save / print FRONTS</button><button class="p" onclick="pr('pb')">Save / print BACKS</button><button onclick="pr('')">Both</button></div><label>Back sides order</label><select id="rv"><option value="0">Same order as fronts</option><option value="1">Reversed (last sheet first)</option></select>
 <p style="font-size:12px;color:var(--mut)">Duplex printing: flip on the <b>short edge</b> for landscape sheets. Word files: export to PDF first.</p>
 </aside>
@@ -77,8 +77,8 @@ $("f").onchange=async e=>{for(const file of e.target.files){
 function addBlank(i){pages.splice(i==null?pages.length:i,0,{src:null,name:"Blank page"});render()}
 function mv(a,b){b=Math.max(0,Math.min(pages.length-1,b));if(a===b)return;pages.splice(b,0,pages.splice(a,1)[0]);render()}
 function list(){const L=$("list");L.innerHTML="";pages.forEach((p,i)=>{const d=document.createElement("div");d.className="pg";d.draggable=true;
- d.innerHTML=(p.src?`<img src="${p.src}">`:`<div class="bl">blank</div>`)+`<div class="nm" title="${p.name}">${p.name}</div><input type="number" value="${i+1}" min="1" max="${pages.length}" title="Position">`+`<div class="ac"><button title="Up">↑</button><button title="Down">↓</button><button title="Insert blank after">+</button><button title="Delete">✕</button></div>`;
- const b=d.querySelectorAll("button");b[0].onclick=()=>mv(i,i-1);b[1].onclick=()=>mv(i,i+1);b[2].onclick=()=>addBlank(i+1);b[3].onclick=()=>{pages.splice(i,1);render()};
+ d.innerHTML=(p.src?`<img src="${p.src}">`:`<div class="bl">blank</div>`)+`<div class="nm" title="${p.name}">${p.name}</div><input type="number" value="${i+1}" min="1" max="${pages.length}" title="Position">`+`<div class="ac"><button title="Up">↑</button><button title="Down">↓</button><button title="Insert blank after">+</button><button title="Delete">✕</button><button title="Toggle: no page number on this page" style="${p.nn?'background:var(--ac);color:#fff':''}">#</button></div>`;
+ const b=d.querySelectorAll("button");b[0].onclick=()=>mv(i,i-1);b[1].onclick=()=>mv(i,i+1);b[2].onclick=()=>addBlank(i+1);b[3].onclick=()=>{pages.splice(i,1);render()};b[4].onclick=()=>{p.nn=!p.nn;render()};
  d.querySelector("input").onchange=e=>mv(i,(+e.target.value||1)-1);
  d.ondragstart=()=>drag=i;d.ondragover=e=>{e.preventDefault();d.classList.add("over")};d.ondragleave=()=>d.classList.remove("over");d.ondrop=e=>{e.preventDefault();if(drag!=null)mv(drag,i);drag=null};
  L.appendChild(d)})}
@@ -88,8 +88,8 @@ function layout(){const n=pages.length,m=$("mode").value;let sheets=[];const g=i
  else if(m==="leaves"){for(let s=0;s<Math.ceil(n/4);s++)sheets.push({f:[g(4*s),g(4*s+2)],b:[g(4*s+3),g(4*s+1)]})}
  else{for(let s=0;s<Math.ceil(n/4);s++)sheets.push({f:[g(4*s),g(4*s+1)],b:[g(4*s+2),g(4*s+3)]})}
  return sheets}
-function pnum(c,k,sl,M){const pos=$("pp").value;if(pos==="off")return;const sk=+$("ps0").value||0;if(k<sk||($("phb").value==="1"&&!pages[k].src))return;
- const s=document.createElement("span");s.className="pn";s.textContent=(+$("pst").value||1)+k-sk;s.style.fontSize=($("pfs").value||10)+"pt";
+function pnum(c,k,sl,M){const pos=$("pp").value;if(pos==="off")return;const sk=+$("ps0").value||0;if(k<sk||pages[k].nn||($("phb").value==="1"&&!pages[k].src))return;
+ const s=document.createElement("span");s.className="pn";s.textContent=(+$("pst").value||1)+k-sk-($("pnc").value==="0"?pages.slice(sk,k).filter(p=>p.nn).length:0);s.style.fontSize=($("pfs").value||10)+"pt";
  s.style[pos[0]==="t"?"top":"bottom"]=($("pv").value===""?3:+$("pv").value)+"mm";s.style.transform="translateX("+(+$("px").value||0)+"mm)";const h=pos[1];
  if(h==="c"){s.style.left=0;s.style.right=0;s.style.textAlign="center"}else{s.style[(h==="o")===(sl===0)?"left":"right"]=($("ph").value===""?Math.max(M,3):+$("ph").value)+"mm"}c.appendChild(s)}
 function side(idx,W,H,A,M,fit,cl){const cw=(W-2*A)/2,d=document.createElement("div");d.className="side";d.style.cssText=`width:${W}mm;height:${H}mm`;
@@ -107,7 +107,7 @@ function render(){list();const W=+$("W").value||297,H=+$("H").value||210,A=Math.
  const avail=Math.min(window.innerWidth,document.documentElement.clientWidth)-(window.innerWidth>800?340:0)-50;S.style.zoom=Math.min(1,avail/(W*96/25.4))}
 $("pre").onchange=e=>{if(e.target.value!=="custom"){let[w,h]=e.target.value.split(",").map(Number);if($("ori").value==="p")[w,h]=[h,w];$("W").value=w;$("H").value=h}render()};
 $("ori").onchange=()=>{const w=+$("W").value,h=+$("H").value;const land=$("ori").value==="l";if(land!==(w>=h)){$("W").value=h;$("H").value=w}render()};
-["W","H","A","M","fit","cl","mode","pp","pfs","pv","ph","px","ps0","pst","phb"].forEach(i=>$(i).oninput=()=>{if(i==="W"||i==="H")$("pre").value="custom";render()});
+["W","H","A","M","fit","cl","mode","pp","pfs","pv","ph","px","ps0","pst","phb","pnc"].forEach(i=>$(i).oninput=()=>{if(i==="W"||i==="H")$("pre").value="custom";render()});
 function pr(k){document.body.className=k+($("rv").value==="1"?" rev":"");setTimeout(()=>{window.print();document.body.className=""},50)}
 addEventListener("resize",render);render();
 </script></body></html>
