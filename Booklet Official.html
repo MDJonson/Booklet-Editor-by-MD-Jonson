@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Booklet Maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#f4f3ef;--panel:#fff;--tx:#1d1d1b;--mut:#6b6a66;--ac:#2a5bd7;--bd:#d9d7d0;--desk:#c9c7c0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1a19;--panel:#262624;--tx:#ecebe6;--mut:#9a9890;--ac:#7aa2ff;--bd:#3a3a37;--desk:#111}}
+:root[data-theme="dark"]{--bg:#1a1a19;--panel:#262624;--tx:#ecebe6;--mut:#9a9890;--ac:#7aa2ff;--bd:#3a3a37;--desk:#111}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:340px 1fr;min-height:100vh}
+.ui{background:var(--panel);border-right:1px solid var(--bd);padding:16px;overflow:auto;max-height:100vh;position:sticky;top:0}
+h1{font-size:18px;margin:0 0 12px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 0 8px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+input,select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;width:100%}
+button{cursor:pointer;width:auto}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pg{display:grid;grid-template-columns:44px 1fr 52px auto;gap:6px;align-items:center;border:1px solid var(--bd);border-radius:6px;padding:4px;margin-bottom:4px;background:var(--bg)}
+.pg.over{outline:2px solid var(--ac)}
+.pg img,.pg .bl{width:44px;height:56px;object-fit:contain;background:#fff;border:1px solid var(--bd)}
+.pg .bl{display:grid;place-items:center;color:#999;font-size:10px}
+.pg .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg input{padding:3px;text-align:center}.pg .ac button{padding:2px 6px;margin:1px}
+.desk{background:var(--desk);padding:20px;overflow:auto}
+.cap{font-size:12px;color:var(--mut);margin:14px 0 6px}
+.sheets{transform-origin:top left}
+.side{background:#fff;color:#000;display:flex;position:relative;box-shadow:0 2px 10px #0004;margin-bottom:6px;overflow:hidden}
+.cell{display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.cell img{width:100%;height:100%;object-fit:contain}
+.pn{position:absolute;line-height:1;color:#000;font-family:Georgia,serif}
+.cell .n{position:absolute;top:2px;left:4px;font-size:10px;color:#888;background:#fff8;padding:0 3px}
+.allow{flex:none;background:repeating-linear-gradient(45deg,#0000 0 4px,#00000010 4px 5px)}
+.cut{flex:none;width:0;border-left:1px dashed #000;position:relative}
+.cut::after{content:"✂ cut";position:absolute;top:2px;left:3px;font-size:8px;writing-mode:vertical-rl;color:#555}
+.lbl{font-size:12px;color:var(--mut);margin:10px 0 3px}
+@media(max-width:800px){.app{grid-template-columns:1fr}.ui{position:static;max-height:none}}
+@media print{body{background:#fff}.app{display:block}.ui,.cap,.lbl,.n{display:none!important}.desk{padding:0;background:none;overflow:visible}.sheets{zoom:1!important;transform:none!important;display:flex;flex-direction:column}body.pf .b,body.pb .f{display:none!important}.side.b{order:var(--o,0)}body.rev .side.b{order:var(--r,0)}.side{box-shadow:none;margin:0;break-after:page;page-break-after:always}.allow{background:none}.cut::after{display:none}}
+</style></head><body>
+<div class="app">
+<aside class="ui">
+<h1>Booklet Maker</h1>
+<h2>1 · Add pages</h2>
+<div class="btns"><input type="file" id="f" accept="application/pdf,image/*" multiple style="display:none">
+<button class="p" onclick="f.click()">+ PDF / images</button><button onclick="addBlank()">+ Blank</button><button onclick="pages=[];render()">Clear</button></div>
+<div id="list"></div>
+<h2>2 · Layout</h2>
+<label>Page arrangement</label>
+<select id="mode"><option value="booklet">Booklet (fold in half, staple)</option><option value="leaves">Leaves (cut in half, back-to-back)</option><option value="seq">In order (2 per side)</option></select>
+<div style="height:8px"></div>
+<h2>3 · Paper (mm, sheet as printed)</h2>
+<div class="row"><div><label>Preset</label><select id="pre"><option value="297,210">A4</option><option value="420,297">A3</option><option value="216,279">Letter</option><option value="216,330">Legal / Folio</option><option value="279,432">Tabloid</option><option value="210,148">A5</option><option value="custom">Custom</option></select></div>
+<div><label>Orientation</label><select id="ori"><option value="l">Landscape</option><option value="p">Portrait</option></select></div></div>
+<div class="row"><div><label>Width</label><input id="W" type="number" value="297"></div><div><label>Height</label><input id="H" type="number" value="210"></div></div>
+<div class="row"><div><label>Allowance each side of cut line</label><input id="A" type="number" value="5" step="0.5" min="0"></div>
+<div><label>Page margin</label><input id="M" type="number" value="5" step="0.5" min="0"></div></div>
+<div class="row"><div><label>Scale mode</label><select id="fit"><option value="contain">Fit page</option><option value="cover">Fill page</option></select></div><div><label>Cut line</label><select id="cl"><option value="1">Show</option><option value="0">Hide</option></select></div></div>
+<h2>4 · Page numbers</h2><div class="row"><div><label>Position</label><select id="pp"><option value="off">Off</option><option value="bc">Bottom center</option><option value="bo">Bottom outer corner</option><option value="bi">Bottom inner corner</option><option value="tc">Top center</option><option value="to">Top outer corner</option><option value="ti">Top inner corner</option></select></div><div><label>Font size (pt)</label><input id="pfs" type="number" value="10" min="6"></div></div><div class="row"><div><label>Distance from top/bottom edge (mm)</label><input id="pv" type="number" value="3" step="0.5" min="0"></div><div><label>Distance from side edge (mm, corners)</label><input id="ph" type="number" placeholder="= margin" step="0.5" min="0"></div></div><div class="row"><div><label>Shift left (−) / right (+) (mm)</label><input id="px" type="number" value="0" step="0.5"></div><div></div></div>
+<div class="row"><div><label>Leave first N pages unnumbered</label><input id="ps0" type="number" value="0" min="0"></div><div><label>First numbered page shows</label><input id="pst" type="number" value="1"></div></div><label>Blank pages</label><select id="phb"><option value="0">Number them</option><option value="1">Skip numbering (still counted)</option></select>
+<h2>5 · Print / Save</h2><div class="btns"><button class="p" onclick="pr('pf')">Save / print FRONTS</button><button class="p" onclick="pr('pb')">Save / print BACKS</button><button onclick="pr('')">Both</button></div><label>Back sides order</label><select id="rv"><option value="0">Same order as fronts</option><option value="1">Reversed (last sheet first)</option></select>
+<p style="font-size:12px;color:var(--mut)">Duplex printing: flip on the <b>short edge</b> for landscape sheets. Word files: export to PDF first.</p>
+</aside>
+<main class="desk"><div id="info" class="cap"></div><div id="sheets" class="sheets"></div></main>
+</div>
+<style id="ps"></style>
+<script>
+const $=id=>document.getElementById(id);let pages=[],drag=null;
+try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}
+$("f").onchange=async e=>{for(const file of e.target.files){
+ if(file.type==="application/pdf"){try{const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1.6}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;
+   await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;pages.push({src:c.toDataURL("image/jpeg",.88),name:file.name+" p"+i});render()}}catch(err){alert("Could not read "+file.name)}}
+ else{pages.push({src:URL.createObjectURL(file),name:file.name});render()}}
+ e.target.value=""};
+function addBlank(i){pages.splice(i==null?pages.length:i,0,{src:null,name:"Blank page"});render()}
+function mv(a,b){b=Math.max(0,Math.min(pages.length-1,b));if(a===b)return;pages.splice(b,0,pages.splice(a,1)[0]);render()}
+function list(){const L=$("list");L.innerHTML="";pages.forEach((p,i)=>{const d=document.createElement("div");d.className="pg";d.draggable=true;
+ d.innerHTML=(p.src?`<img src="${p.src}">`:`<div class="bl">blank</div>`)+`<div class="nm" title="${p.name}">${p.name}</div><input type="number" value="${i+1}" min="1" max="${pages.length}" title="Position">`+`<div class="ac"><button title="Up">↑</button><button title="Down">↓</button><button title="Insert blank after">+</button><button title="Delete">✕</button></div>`;
+ const b=d.querySelectorAll("button");b[0].onclick=()=>mv(i,i-1);b[1].onclick=()=>mv(i,i+1);b[2].onclick=()=>addBlank(i+1);b[3].onclick=()=>{pages.splice(i,1);render()};
+ d.querySelector("input").onchange=e=>mv(i,(+e.target.value||1)-1);
+ d.ondragstart=()=>drag=i;d.ondragover=e=>{e.preventDefault();d.classList.add("over")};d.ondragleave=()=>d.classList.remove("over");d.ondrop=e=>{e.preventDefault();if(drag!=null)mv(drag,i);drag=null};
+ L.appendChild(d)})}
+function layout(){const n=pages.length,m=$("mode").value;let sheets=[];const g=i=>i<n?i:null;
+ if(!n)return sheets;
+ if(m==="booklet"){const t=Math.ceil(n/4)*4;for(let s=0;s<t/4;s++)sheets.push({f:[g(t-1-2*s),g(2*s)],b:[g(2*s+1),g(t-2-2*s)]})}
+ else if(m==="leaves"){for(let s=0;s<Math.ceil(n/4);s++)sheets.push({f:[g(4*s),g(4*s+2)],b:[g(4*s+3),g(4*s+1)]})}
+ else{for(let s=0;s<Math.ceil(n/4);s++)sheets.push({f:[g(4*s),g(4*s+1)],b:[g(4*s+2),g(4*s+3)]})}
+ return sheets}
+function pnum(c,k,sl,M){const pos=$("pp").value;if(pos==="off")return;const sk=+$("ps0").value||0;if(k<sk||($("phb").value==="1"&&!pages[k].src))return;
+ const s=document.createElement("span");s.className="pn";s.textContent=(+$("pst").value||1)+k-sk;s.style.fontSize=($("pfs").value||10)+"pt";
+ s.style[pos[0]==="t"?"top":"bottom"]=($("pv").value===""?3:+$("pv").value)+"mm";s.style.transform="translateX("+(+$("px").value||0)+"mm)";const h=pos[1];
+ if(h==="c"){s.style.left=0;s.style.right=0;s.style.textAlign="center"}else{s.style[(h==="o")===(sl===0)?"left":"right"]=($("ph").value===""?Math.max(M,3):+$("ph").value)+"mm"}c.appendChild(s)}
+function side(idx,W,H,A,M,fit,cl){const cw=(W-2*A)/2,d=document.createElement("div");d.className="side";d.style.cssText=`width:${W}mm;height:${H}mm`;
+ const cell=(k,sl)=>{const c=document.createElement("div");c.className="cell";c.style.cssText=`width:${cw}mm;height:${H}mm;padding:${M}mm`;
+  if(k!=null){if(pages[k].src){const im=document.createElement("img");im.src=pages[k].src;im.style.objectFit=fit;c.appendChild(im)}const n=document.createElement("span");n.className="n";n.textContent=k+1;c.appendChild(n);pnum(c,k,sl,M)}return c};
+ const al=()=>{const a=document.createElement("div");a.className="allow";a.style.cssText=`width:${A}mm;height:${H}mm`;return a};
+ const cut=document.createElement("div");cut.className="cut";if(cl==="0")cut.style.borderLeft="0";
+ d.append(cell(idx[0],0),al(),cut,al(),cell(idx[1],1));return d}
+function render(){list();const W=+$("W").value||297,H=+$("H").value||210,A=Math.max(0,+$("A").value||0),M=Math.max(0,+$("M").value||0),fit=$("fit").value,cl=$("cl").value;
+ $("ps").textContent=`@media print{@page{size:${W}mm ${H}mm;margin:0}}`;
+ const S=$("sheets");S.innerHTML="";const sh=layout();
+ sh.forEach((s,i)=>{const a=document.createElement("div");a.className="lbl";a.textContent=`Sheet ${i+1} · front`;const b=document.createElement("div");b.className="lbl";b.textContent=`Sheet ${i+1} · back`;
+  const sf=side(s.f,W,H,A,M,fit,cl),sb=side(s.b,W,H,A,M,fit,cl);sf.classList.add("f");sb.classList.add("b");sb.style.setProperty("--o",i);sb.style.setProperty("--r",-i);S.append(a,sf,b,sb)});
+ $("info").textContent=pages.length?`${pages.length} pages → ${sh.length} sheet${sh.length>1?"s":""} (${sh.length*2} printed sides)`:"Add PDFs or images to begin. Preview shows each printed side; hatched strips are the allowance.";
+ const avail=Math.min(window.innerWidth,document.documentElement.clientWidth)-(window.innerWidth>800?340:0)-50;S.style.zoom=Math.min(1,avail/(W*96/25.4))}
+$("pre").onchange=e=>{if(e.target.value!=="custom"){let[w,h]=e.target.value.split(",").map(Number);if($("ori").value==="p")[w,h]=[h,w];$("W").value=w;$("H").value=h}render()};
+$("ori").onchange=()=>{const w=+$("W").value,h=+$("H").value;const land=$("ori").value==="l";if(land!==(w>=h)){$("W").value=h;$("H").value=w}render()};
+["W","H","A","M","fit","cl","mode","pp","pfs","pv","ph","px","ps0","pst","phb"].forEach(i=>$(i).oninput=()=>{if(i==="W"||i==="H")$("pre").value="custom";render()});
+function pr(k){document.body.className=k+($("rv").value==="1"?" rev":"");setTimeout(()=>{window.print();document.body.className=""},50)}
+addEventListener("resize",render);render();
+</script></body></html>
